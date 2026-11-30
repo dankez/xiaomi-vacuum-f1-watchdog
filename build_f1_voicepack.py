@@ -13,10 +13,11 @@ import tempfile
 CLIPS_DIR = os.path.expanduser("~/xiaomi-vacuum/f1_clips")
 OUT_PKG = os.path.expanduser("~/xiaomi-vacuum/f1_pack.pkg")
 CCRYPT = os.path.expanduser("~/xiaomi-vacuum/bin/ccrypt")
+RNNOISE_MODEL = os.path.expanduser("~/xiaomi-vacuum/bin/sh.rnnn")
 
 # Mapping: clip_id -> (source_wav, start_sec, end_sec)  (None = full clip)
 SOURCES = {
-    "eisele_start": ("eisele_audi.wav", 12.5, 17.3),
+    "eisele_start": ("eisele_audi.wav", 13.5, 17.3),
     "verstappen_yes": ("verstappen_lovely.wav", 1.8, 4.4),
     "verstappen_lovely": ("verstappen_lovely.wav", 6.2, 11.4),
     "leclerc_inchident": ("leclerc_inchident.wav", 17.0, 19.6),
@@ -118,10 +119,24 @@ def build():
                 cmd += ["-ss", str(ss)]
             if to is not None:
                 cmd += ["-to", str(to)]
+            if clip_id == "f1_beep":
+                # Keep pure F1 radio beep intact without speech-only denoiser
+                af = "loudnorm=I=-12:TP=-1.0:LRA=6,alimiter=limit=0.96"
+            else:
+                # Neural RNNoise background removal + speech clarity EQ for vacuum speaker
+                af = (
+                    f"highpass=f=180,lowpass=f=6500,"
+                    f"arnndn=m={RNNOISE_MODEL}:mix=0.92,"
+                    f"afftdn=nf=-22,"
+                    f"equalizer=f=2800:t=q:w=1.2:g=4.5,"
+                    f"equalizer=f=1200:t=q:w=1.5:g=2,"
+                    f"acompressor=threshold=-20dB:ratio=3:attack=5:release=60,"
+                    f"loudnorm=I=-12:TP=-1.0:LRA=6,"
+                    f"alimiter=limit=0.96"
+                )
             cmd += [
                 "-i", src_path,
-                # Loud, punchy normalization + limiter for small vacuum speaker
-                "-af", "loudnorm=I=-13:TP=-1.0:LRA=7,volume=3dB,alimiter=limit=0.96",
+                "-af", af,
                 "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le",
                 out_wav,
             ]
