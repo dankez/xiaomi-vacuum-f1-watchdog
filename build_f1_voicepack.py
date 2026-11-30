@@ -21,7 +21,7 @@ RNNOISE_MODEL = os.path.expanduser("~/xiaomi-vacuum/bin/sh.rnnn")
 
 # Original denoised commentary clips: clip_id -> (source_wav, start_sec, end_sec)
 ORIGINAL_CLIPS = {
-    "eisele_start": ("eisele_audi.wav", 13.5, 17.3),            # "Cervene svetla zhasli a mame odstartovane!"
+    "eisele_start": ("eisele_audi.wav", 13.0, 17.3),            # "Cervene svetla zhasli a mame odstartovane!"
     "eisele_resume": ("eisele_abudhabi_full.wav", 41.8, 46.9),  # "Max Verstappen to tam pustil! Neuveritelny moment!"
     "toto_eisele": ("eisele_abudhabi_full.wav", 65.9, 70.8),    # "No Mikey no... Zatial co Toto Wolff vyplakava!"
 }
