@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
 Build Hybrid F1 Voice Pack (.pkg) for rockrobo.vacuum.v1:
-- Start: Original denoised Stevo Eisele ("Cervene svetla zhasli a mame odstartovane!")
-- All other F1 viral quotes: Crystal-clear neural AI voices (edge-tts) for maximum
-  intelligibility on the vacuum speaker, with clean F1 radio beep prefix.
+- Start, Resume, and Lifted/Error2: Original denoised Stevo Eisele (& Toto Wolff) commentary!
+- All other viral F1 quotes: Expressive neural AI voices (edge-tts) with per-emotion
+  pitch & rate tuning + crisp F1 team radio beep prefix.
 """
 import asyncio
 import hashlib
@@ -19,41 +19,46 @@ OUT_PKG = os.path.expanduser("~/xiaomi-vacuum/f1_pack.pkg")
 CCRYPT = os.path.expanduser("~/xiaomi-vacuum/bin/ccrypt")
 RNNOISE_MODEL = os.path.expanduser("~/xiaomi-vacuum/bin/sh.rnnn")
 
-# Neural voices for variety & clarity
-V_SK = "sk-SK-LukasNeural"
-V_UK1 = "en-GB-RyanNeural"
-V_UK2 = "en-GB-RyanNeural"
-V_US = "en-US-GuyNeural"
-V_AU = "en-US-ChristopherNeural"
-
-# AI-synthesized crystal-clear F1 quotes: clip_id -> (voice, rate, text, add_beep)
-AI_PHRASES = {
-    "sc_restart": (V_SK, "+8%", "Safety car mieri do boxov! A máme reštart!", True),
-    "leclerc_inchident": (V_UK1, "+2%", "Nothing, just an inchident on the race.", True),
-    "leclerc_stupid": (V_UK1, "+0%", "I am stupid. I am stupid.", True),
-    "toto_michael": (V_US, "+8%", "No Michael, no, no Michael! That was so not right!", True),
-    "alonso_gp2": (V_US, "+5%", "GP2 engine! GP2! Argh!", True),
-    "alonso_nopower": (V_US, "+3%", "No power! No power! Engine feels much slower than before.", True),
-    "alonso_karma": (V_US, "+2%", "Karma! Pure karma.", True),
-    "kimi_leave": (V_UK2, "+2%", "Leave me alone, I know what I am doing!", True),
-    "kimi_gloves": (V_UK2, "+8%", "Gloves and steering wheel! Hey! Hey! Give it to me!", True),
-    "kimi_bwoah": (V_UK2, "+0%", "Bwoah. Here I am.", True),
-    "box_box": (V_UK1, "+5%", "Box, box! Box, box!", True),
-    "hamilton_tyres": (V_UK1, "+4%", "Bono, my tyres are gone! Box, box!", True),
-    "verstappen_lovely": (V_AU, "+4%", "Haha, yes! Simply, simply lovely!", True),
-    "sainz_smooth": (V_AU, "+0%", "Smooth operator! Smooth operator!", True),
-    "hammertime": (V_UK1, "+6%", "Lewis, it's hammertime!", True),
-    "we_are_checking": (V_UK2, "+0%", "Copy, we are checking. We are checking.", True),
-    "bin_in_ok": (V_SK, "+6%", "Pit stop hotový, môžeme vyraziť!", True),
+# Original denoised commentary clips: clip_id -> (source_wav, start_sec, end_sec)
+ORIGINAL_CLIPS = {
+    "eisele_start": ("eisele_audi.wav", 13.5, 17.3),            # "Cervene svetla zhasli a mame odstartovane!"
+    "eisele_resume": ("eisele_abudhabi_full.wav", 41.8, 46.9),  # "Max Verstappen to tam pustil! Neuveritelny moment!"
+    "toto_eisele": ("eisele_abudhabi_full.wav", 65.9, 70.8),    # "No Mikey no... Zatial co Toto Wolff vyplakava!"
 }
 
-# Map every rockrobo.vacuum.v1 wav filename to either "eisele_start" or an AI_PHRASES key
+# Expressive neural voices
+V_SK = "sk-SK-LukasNeural"
+V_ANDREW = "en-US-AndrewMultilingualNeural"
+V_BRIAN = "en-US-BrianMultilingualNeural"
+V_RYAN = "en-GB-RyanNeural"
+
+# AI-synthesized F1 quotes with emotion via voice, rate, and pitch:
+# clip_id -> (voice, rate, pitch, text, add_beep)
+AI_PHRASES = {
+    "leclerc_inchident": (V_ANDREW, "+2%", "+1Hz", "Nothing... just an inchident on the race.", True),
+    "leclerc_stupid": (V_ANDREW, "-6%", "-4Hz", "I am stupid. I am... stupid!", True),
+    "alonso_gp2": (V_BRIAN, "+14%", "+7Hz", "GP2 engine! GP2! Argh!", True),
+    "alonso_nopower": (V_BRIAN, "+8%", "+4Hz", "No power! No power! The engine feels much slower than before!", True),
+    "alonso_karma": (V_ANDREW, "-4%", "-2Hz", "Karma! Pure karma.", True),
+    "kimi_leave": (V_RYAN, "+8%", "-2Hz", "Leave me alone! I know what I am doing!", True),
+    "kimi_gloves": (V_RYAN, "+15%", "+6Hz", "Gloves and steering wheel! Hey! Hey! Give it to me!", True),
+    "kimi_bwoah": (V_BRIAN, "-10%", "-6Hz", "Bwoah... yeah, I am over here.", True),
+    "box_box": (V_RYAN, "+10%", "+4Hz", "Box, box! Box, box!", True),
+    "hamilton_tyres": (V_ANDREW, "+10%", "+5Hz", "Bono! My tyres are gone! Box, box!", True),
+    "verstappen_lovely": (V_ANDREW, "+10%", "+6Hz", "Haha, YES! Simply, simply lovely!", True),
+    "sainz_smooth": (V_BRIAN, "-6%", "-2Hz", "Smooooth operator! Smooth operator!", True),
+    "hammertime": (V_RYAN, "+12%", "+5Hz", "Lewis! It's hammertime! Push now!", True),
+    "we_are_checking": (V_RYAN, "-8%", "-3Hz", "Copy... we are checking. We are checking.", True),
+    "bin_in_ok": (V_SK, "+10%", "+4Hz", "Pit stop hotový! Môžeme vyraziť!", True),
+}
+
+# Map every rockrobo.vacuum.v1 wav filename to either ORIGINAL_CLIPS or AI_PHRASES
 VACUUM_MAP = {
     "start": "eisele_start",
     "start_clean": "eisele_start",
     "startup": "eisele_start",
-    "resume": "sc_restart",
-    "resume_clean": "sc_restart",
+    "resume": "eisele_resume",
+    "resume_clean": "eisele_resume",
     "resume_zone": "hammertime",
     "resume_spot": "hammertime",
     "resume_home": "box_box",
@@ -92,9 +97,9 @@ VACUUM_MAP = {
     "sys_upd_done": "verstappen_lovely",
     # Errors
     "error1": "we_are_checking",
-    "error2": "toto_michael",
-    "error3": "toto_michael",
-    "error4": "toto_michael",
+    "error2": "toto_eisele",
+    "error3": "toto_eisele",
+    "error4": "toto_eisele",
     "error5": "leclerc_inchident",   # Main brush sensor
     "error6": "alonso_gp2",
     "error7": "hamilton_tyres",
@@ -106,7 +111,7 @@ VACUUM_MAP = {
     "error13": "alonso_karma",
     "error14": "alonso_nopower",
     "error15": "we_are_checking",
-    "error16": "toto_michael",
+    "error16": "toto_eisele",
     "error17": "alonso_gp2",
     "error18": "alonso_gp2",
     "error19": "alonso_karma",
@@ -116,11 +121,11 @@ VACUUM_MAP = {
 }
 
 
-async def gen_tts(sem, text, voice, rate, mp3_path):
+async def gen_tts(sem, text, voice, rate, pitch, mp3_path):
     async with sem:
         for attempt in range(3):
             try:
-                comm = edge_tts.Communicate(text, voice, rate=rate)
+                comm = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch)
                 await comm.save(mp3_path)
                 return
             except Exception:
@@ -150,12 +155,12 @@ async def build():
         proc_dir = os.path.join(tmp, "proc")
         os.makedirs(proc_dir)
 
-        # 1. Process original Stevo Eisele start clip (denoised + clarity EQ)
-        eisele_out = os.path.join(proc_dir, "eisele_start.wav")
-        eisele_src = os.path.join(CLIPS_DIR, "eisele_audi.wav")
-        eisele_af = (
+        processed = {}
+
+        # 1. Process original denoised commentary clips (Stevo Eisele + Toto)
+        orig_af = (
             f"highpass=f=180,lowpass=f=6500,"
-            f"arnndn=m={RNNOISE_MODEL}:mix=0.92,"
+            f"arnndn=m={RNNOISE_MODEL}:mix=0.90,"
             f"afftdn=nf=-22,"
             f"equalizer=f=2800:t=q:w=1.2:g=4.5,"
             f"equalizer=f=1200:t=q:w=1.5:g=2,"
@@ -163,36 +168,38 @@ async def build():
             f"loudnorm=I=-12:TP=-1.0:LRA=6,"
             f"alimiter=limit=0.96"
         )
-        subprocess.run(
-            [
-                "ffmpeg", "-y", "-loglevel", "error",
-                "-ss", "13.5", "-to", "17.3", "-i", eisele_src,
-                "-af", eisele_af, "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le",
-                eisele_out,
-            ],
-            check=True,
-        )
+        for clip_id, (src_name, ss, to) in ORIGINAL_CLIPS.items():
+            out_wav = os.path.join(proc_dir, f"{clip_id}.wav")
+            src_path = os.path.join(CLIPS_DIR, src_name)
+            subprocess.run(
+                [
+                    "ffmpeg", "-y", "-loglevel", "error",
+                    "-ss", str(ss), "-to", str(to), "-i", src_path,
+                    "-af", orig_af, "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le",
+                    out_wav,
+                ],
+                check=True,
+            )
+            processed[clip_id] = out_wav
 
         # 2. Generate crisp F1 radio beep
         beep_wav = os.path.join(tmp, "beep.wav")
         make_f1_beep(beep_wav)
 
-        # 3. Synthesize all AI F1 quotes with concurrency limit
+        # 3. Synthesize expressive AI F1 quotes
         sem = asyncio.Semaphore(3)
         tasks = []
         mp3_map = {}
-        for clip_id, (voice, rate, text, _) in AI_PHRASES.items():
+        for clip_id, (voice, rate, pitch, text, _) in AI_PHRASES.items():
             mp3 = os.path.join(tmp, f"{clip_id}.mp3")
             mp3_map[clip_id] = mp3
-            tasks.append(gen_tts(sem, text, voice, rate, mp3))
-        print(f"Generujem {len(tasks)} čistých AI F1 hlášok...", flush=True)
+            tasks.append(gen_tts(sem, text, voice, rate, pitch, mp3))
+        print(f"Generujem {len(tasks)} expresívnych AI F1 hlášok + {len(ORIGINAL_CLIPS)} orig. Eisele...", flush=True)
         await asyncio.gather(*tasks)
 
-        processed = {"eisele_start": eisele_out}
-        for clip_id, (_, _, _, add_beep) in AI_PHRASES.items():
+        for clip_id, (_, _, _, _, add_beep) in AI_PHRASES.items():
             out_wav = os.path.join(proc_dir, f"{clip_id}.wav")
             speech_wav = os.path.join(tmp, f"{clip_id}_speech.wav")
-            # Crisp loud speech formatting
             subprocess.run(
                 [
                     "ffmpeg", "-y", "-loglevel", "error", "-i", mp3_map[clip_id],
