@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+exec "$HOME/xiaomi-vacuum/venv/bin/python" "$HOME/xiaomi-vacuum/watchdog.py" "$@"

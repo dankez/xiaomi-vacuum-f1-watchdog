@@ -1,0 +1,8 @@
+config.env
+venv/
+bin/
+f1_clips/
+*.pkg
+__pycache__/
+*.pyc
+.DS_Store
