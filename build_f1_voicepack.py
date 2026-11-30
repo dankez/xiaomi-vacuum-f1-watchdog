@@ -19,11 +19,11 @@ OUT_PKG = os.path.expanduser("~/xiaomi-vacuum/f1_pack.pkg")
 CCRYPT = os.path.expanduser("~/xiaomi-vacuum/bin/ccrypt")
 RNNOISE_MODEL = os.path.expanduser("~/xiaomi-vacuum/bin/sh.rnnn")
 
-# Original denoised commentary clips: clip_id -> (source_wav, start_sec, end_sec)
+# Original denoised commentary clips: clip_id -> (source_wav, start_sec, end_sec, post_trim_start)
 ORIGINAL_CLIPS = {
-    "eisele_start": ("eisele_audi.wav", 13.0, 17.3),            # "Cervene svetla zhasli a mame odstartovane!"
-    "eisele_resume": ("eisele_abudhabi_full.wav", 41.8, 46.9),  # "Max Verstappen to tam pustil! Neuveritelny moment!"
-    "toto_eisele": ("eisele_abudhabi_full.wav", 65.9, 70.8),    # "No Mikey no... Zatial co Toto Wolff vyplakava!"
+    "eisele_start": ("eisele_audi.wav", 12.2, 17.3, 0.45),           # "Cervene svetla zhasli a mame odstartovane!"
+    "eisele_resume": ("eisele_abudhabi_full.wav", 41.3, 46.9, 0.5),  # "Max Verstappen to tam pustil! Neuveritelny moment!"
+    "toto_eisele": ("eisele_abudhabi_full.wav", 65.4, 70.8, 0.5),    # "No Mikey no... Zatial co Toto Wolff vyplakava!"
 }
 
 # Expressive neural voices
@@ -168,14 +168,16 @@ async def build():
             f"loudnorm=I=-12:TP=-1.0:LRA=6,"
             f"alimiter=limit=0.96"
         )
-        for clip_id, (src_name, ss, to) in ORIGINAL_CLIPS.items():
+        for clip_id, (src_name, ss, to, post_trim) in ORIGINAL_CLIPS.items():
             out_wav = os.path.join(proc_dir, f"{clip_id}.wav")
             src_path = os.path.join(CLIPS_DIR, src_name)
+            # Feed extra lead-in into RNNoise so it adapts before speech starts, then trim lead-in cleanly
+            af = f"highpass=f=180,lowpass=f=6500,arnndn=m={RNNOISE_MODEL}:mix=0.90,afftdn=nf=-22,atrim=start={post_trim},asetpts=PTS-STARTPTS,equalizer=f=2800:t=q:w=1.2:g=4.5,equalizer=f=1200:t=q:w=1.5:g=2,acompressor=threshold=-20dB:ratio=3:attack=5:release=60,loudnorm=I=-12:TP=-1.0:LRA=6,alimiter=limit=0.96"
             subprocess.run(
                 [
                     "ffmpeg", "-y", "-loglevel", "error",
                     "-ss", str(ss), "-to", str(to), "-i", src_path,
-                    "-af", orig_af, "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le",
+                    "-af", af, "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le",
                     out_wav,
                 ],
                 check=True,
